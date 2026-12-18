@@ -1,0 +1,102 @@
+<!DOCTYPE html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=1920">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:100%;height:100%;overflow:hidden;background:transparent}
+body{font-family:Roboto,system-ui,sans-serif;color:#fff}
+#tv{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0}
+.m{position:absolute;inset:0;display:none}.m.on{display:block}
+#postal .h{position:absolute;right:96px;bottom:80px;text-align:right;text-shadow:0 2px 18px rgba(0,0,0,.8);transition:transform 2s}
+#postal .h b{font-size:104px;font-weight:300;display:block;line-height:1}#postal .h span{font-size:28px;color:#dbe8ff}
+#reloj{background:rgba(3,8,20,.68)}
+#reloj .h{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform 2s}
+#reloj .h img{display:block;width:1350px;height:360px}#reloj .h span{font-size:48px;color:#c4d6f2;margin-top:10px}
+#reloj.con .h{justify-content:flex-start;padding-top:50px}
+#tiempo{position:absolute;display:none;padding:26px 42px;border-radius:44px;background:rgba(4,12,28,.66);border:2px solid rgba(255,255,255,.14);grid-template-columns:auto auto;column-gap:30px;align-items:center;transition:transform 2s}
+#tiempo.hay{display:grid}
+#tiempo i{font-style:normal;font-size:148px;line-height:1.05}
+#tiempo b{font-size:168px;font-weight:400;line-height:1}
+#tiempo .r{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:40px;margin-top:6px}
+#tiempo .d{font-size:52px;font-weight:500}#tiempo .mm{font-size:46px;color:#c4d6f2;white-space:pre}
+#tiempo .f{white-space:pre-line;line-height:1.35;grid-column:1/-1;font-size:40px;color:#9ccaff;margin-top:10px;text-align:center}
+#tiempo.postal{left:80px;bottom:70px}
+#tiempo.reloj{left:0;right:0;margin:auto;width:max-content;bottom:42px}
+#tiempo.dvd{right:70px;top:50px;zoom:.78}
+#dvd{background:#000}
+#logo{position:absolute;left:0;top:0;width:390px;height:190px;display:flex;align-items:center;justify-content:center;will-change:transform}
+#logo img{max-width:100%;max-height:100%;transition:filter .3s}
+#dvd .c{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);font-size:24px;color:#4a5568}
+.conf{position:absolute;top:-30px;width:18px;height:18px;border-radius:50%;animation:cae 3.5s ease-in forwards}
+@keyframes cae{to{transform:translateY(1140px);opacity:.2}}
+</style><link rel="stylesheet" href="tiempo.css">
+<div id="tv">
+<div class="m" id="postal"><div class="h"><b class="hora"></b><span class="fecha"></span></div></div>
+<div class="m" id="reloj"><div class="h"><img id="grande" alt=""><span class="fecha"></span></div></div>
+<div class="m" id="dvd"><div id="logo"><img src="logo/aro.png" alt=""></div><div class="c">Veces que ha dado en la esquina: <span id="esq"></span></div></div>
+<div id="tiempo"><i></i><b></b><div class="r"><span class="d"></span><span class="mm"></span></div><div class="f"></div></div>
+</div>
+<script src="config.js"></script>
+<script src="idioma.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const C=JSON.parse(localStorage.cfg||"{}");
+document.documentElement.dataset.et=C.estiloTiempo||"Clásico";
+const TODOS=["postal","reloj","dvd"];
+let m=C.salva||"postal";
+if(m=="azar")m=TODOS[Math.random()*TODOS.length|0];
+if(!TODOS.includes(m))m="postal";
+let F=JSON.parse(S.fondos()).filter(f=>!(C.vetados||[]).includes(f)).sort(()=>Math.random()-.5),i=0;
+function paisaje(){if(F.length)S.fondo(F[i++%F.length])}
+// A este tamano la GPU dibuja el texto sin antialias: se rasteriza por software y se muestra como imagen.
+const lienzo=document.createElement("canvas");lienzo.width=1500;lienzo.height=400;
+const lx=lienzo.getContext("2d",{willReadFrequently:true});let pintada="";
+function grande(t){if(t==pintada)return;pintada=t;lx.clearRect(0,0,1500,400);
+ lx.font="300 430px Roboto, sans-serif";lx.letterSpacing="-8px";lx.fillStyle="#fff";lx.textAlign="center";lx.textBaseline="middle";lx.fillText(t,750,215);
+ $("#grande").src=lienzo.toDataURL()}
+function reloj(){const d=new Date;grande(d.toLocaleTimeString(LOCAL,{hour:"2-digit",minute:"2-digit"}));document.querySelectorAll(".hora").forEach(e=>e.textContent=d.toLocaleTimeString(LOCAL,{hour:"2-digit",minute:"2-digit"}));document.querySelectorAll(".fecha").forEach(e=>e.textContent=d.toLocaleDateString(LOCAL,{weekday:"long",day:"numeric",month:"long"}))}
+reloj();setInterval(reloj,5000);
+// la hora se desplaza unos pixeles cada minuto
+setInterval(()=>document.querySelectorAll(".m.on .h").forEach(e=>e.style.transform=`translate(${Math.random()*40-20}px,${Math.random()*40-20}px)`),60000);
+function pon(k){m=k;document.querySelectorAll(".m").forEach(e=>e.classList.toggle("on",e.id==k));
+ const e=$("#tiempo"),hay=e.classList.contains("hay");e.className=k+(hay?" hay":"");
+ $("#reloj").classList.toggle("con",C.tiempoSalva!==false)}
+pon(m);
+function postal(){S.nieve(C.nieveSalva===false?0:1);paisaje();setInterval(paisaje,12000)}
+// El tiempo, grande: tiene que leerse de un vistazo pasando por delante.
+function cielo(w,dia){
+ if(w==0)return[dia?"☀️":"🌙","Despejado"];if(w<=2)return[dia?"⛅":"☁️","Algunas nubes"];if(w==3)return["☁️","Nublado"];
+ if(w<=48)return["☁️","Niebla"];if(w<=57)return["🌦️","Llovizna"];if(w<=67)return["🌧️","Lluvia"];if(w<=77)return["❄️","Nieve"];
+ if(w<=82)return["🌧️","Chubascos"];if(w<=86)return["❄️","Nevadas"];return["⛈️","Tormenta"]}
+const moja=w=>(w>=51&&w<=67)||(w>=80&&w<=82)||w>=95, nieva=w=>(w>=71&&w<=77)||w==85||w==86;
+async function tiempo(){try{
+ const L=C.lugar||window.LUGAR;if(!L)return;
+ const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${L.lat}&longitude=${L.lon}&timezone=auto&forecast_days=2&current=temperature_2m,weather_code,is_day&hourly=weather_code&daily=temperature_2m_max,temperature_2m_min`);
+ if(!r.ok)throw 0;const j=await r.json(),c=j.current,h=j.hourly,d=j.daily,R=Math.round;
+ const i0=Math.max(0,h.time.findIndex(t=>t>=c.time.slice(0,13))),k=h.weather_code.slice(i0,i0+12).findIndex(moja);
+ const [ico,txt]=cielo(c.weather_code,c.is_day),T=c.temperature_2m;
+ let f="Buen tiempo para salir";
+ if(nieva(c.weather_code))f="Está nevando, abrígate";
+ else if(moja(c.weather_code))f="Está lloviendo, coge paraguas";
+ else if(k>0)f=`Llueve a las ${+h.time[i0+k].slice(11,13)} h, coge paraguas`;
+ else if(T<8)f="Hace frío, abrígate";else if(T<15)f="Fresco, llévate chaqueta";else if(T>29)f="Hace calor, bebe agua";
+ const e=$("#tiempo");
+ e.querySelector("i").textContent=ico;e.querySelector("b").textContent=R(T)+"°";e.querySelector(".d").textContent=txt;
+ e.querySelector(".mm").textContent=`↑ ${R(d.temperature_2m_max[0])}°   ↓ ${R(d.temperature_2m_min[0])}°`;
+ e.querySelector(".f").textContent=f;e.classList.add("hay");
+}catch(x){}}
+function dvd(){const L=$("#logo"),COL=["#7db8ff","#c08bff","#ff8fb1","#5fe0b0","#ffc46b"];
+ let x=Math.random()*1500,y=Math.random()*860,vx=190,vy=147,ci=0,esq=+localStorage.esquinas||0,t0=performance.now();
+ $("#esq").textContent=esq;
+ const fiesta=()=>{for(let k=0;k<70;k++){const e=document.createElement("div");e.className="conf";e.style.left=Math.random()*1900+"px";e.style.background=COL[k%5];e.style.animationDelay=Math.random()+"s";$("#dvd").appendChild(e);setTimeout(()=>e.remove(),5000)}};
+ (function paso(T){requestAnimationFrame(paso);const d=Math.min(.05,(T-t0)/1000);t0=T;x+=vx*d;y+=vy*d;let hx=0,hy=0;
+  if(x<=0||x>=1530){vx=-vx;x=Math.max(0,Math.min(1530,x));hx=1}
+  if(y<=0||y>=890){vy=-vy;y=Math.max(0,Math.min(890,y));hy=1}
+  if(hx||hy){L.firstElementChild.style.filter=`hue-rotate(${[0,60,120,-60,180][++ci%5]}deg)`;
+   if((hx&&(y<14||y>876))||(hy&&(x<14||x>1516))){localStorage.esquinas=++esq;$("#esq").textContent=esq;fiesta()}}
+  L.style.transform=`translate(${x}px,${y}px)`})(t0)}
+if(C.tiempoSalva!==false){tiempo();setInterval(tiempo,9e5)}
+if(m=="postal")postal();else if(m=="reloj"){paisaje();setInterval(paisaje,30000)}else dvd();
+const PAL={"Vidrio esmerilado":["#ffffff","#14284a","#eef4ff"],"Luces de neón":["#ff3df2","#07030f","#8ff6ff"],"Terminal":["#2cff5a","#010801","#3dff6e"],"Retro":["#ffb13d","#2b1b4a","#ffe9c4"],"Videojuego":["#ffd400","#101a5c","#ffffff"],"Papel":["#a08a5c","#f4efe4","#2a2620"],"Claro azul":["#2f7bf6","#eaf2ff","#10254a"],"Minimalista":["#ffffff","#0a0a0c","#f2f2f2"],"Alto contraste":["#ffe600","#000000","#ffffff"],"Ocaso":["#ffd9a0","#4a1c52","#fff3e8"],"Océano":["#49d6d0","#06324f","#d8f6ff"],"Sakura":["#d9547f","#fff0f4","#5b1f38"],"Oro":["#e8c877","#0e0b05","#f3e6bf"],"Menta":["#14805c","#e6f7ef","#0f3d2e"],"Pizarra":["#cfd6e2","#2b3038","#e7eaf0"],"Lava":["#ff6a2b","#1a0302","#ffd9c2"],"Aurora":["#5fffc0","#06222a","#e4fff5"],"Negro puro":["#bdbdbd","#000000","#e6e6e6"]}, tm=C.zonas&&C.zonas.salva&&PAL[C.menu];
+if(tm){const [a,f,x]=tm,e=document.createElement("style");e.textContent=`#tiempo{background:${f}e0;border-color:${a};color:${x}}#tiempo .mm,#tiempo .d{color:${x}}#tiempo .f,#videoclub small{color:${a}}.hora{color:${a}}#grande{filter:drop-shadow(0 0 18px ${a})}`;document.head.appendChild(e)}
+function ajusta(){$("#tv").style.transform=`scale(${innerWidth/1920})`}
+addEventListener("resize",ajusta);ajusta();
+</script></html>
